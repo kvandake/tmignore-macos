@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>dev.puskai.tmignore</string>
+  <key>AssociatedBundleIdentifiers</key><string>dev.puskai.tmignore</string>
+  <key>LowPriorityIO</key><true/>
+  <key>ProcessType</key><string>Background</string>
+  <key>ProgramArguments</key><array>
+    <string>@HOME@/Applications/TMIgnore.app/Contents/MacOS/TMIgnore</string>
+    <string>--apply</string>
+  </array>
+  <key>StandardErrorPath</key><string>@HOME@/Library/Logs/tmignore-error.log</string>
+  <key>StartCalendarInterval</key><dict>
+    <key>Hour</key><integer>12</integer>
+    <key>Minute</key><integer>0</integer>
+  </dict>
+</dict></plist>

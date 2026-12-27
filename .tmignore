@@ -1,0 +1,51 @@
+# Исключения Time Machine. По одному правилу на строку. # в начале отключает строку.
+# Маски действуют на любой глубине в ~/projects и ~/.codex/worktrees.
+# Для своих масок используйте *, ? и **. Проверьте совпадения в разделе «Правила».
+# Маски выбирают каталоги. Не храните в исключённых папках уникальные данные.
+# Добавление выполняется ежедневно. Чтобы вернуть папки в копирование после
+# отключения строки, запустите ~/.local/bin/tmignore --restore-disabled
+
+# Веб и пакеты
+**/node_modules/
+**/.next/
+**/.turbo/
+**/.nuxt/
+**/.angular/cache/
+**/.parcel-cache/
+**/.pnpm-store/
+**/.svelte-kit/
+
+# Кеши Python
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+**/.mypy_cache/
+
+# Только при наличии признаков соответствующего проекта
+**/obj/
+**/target/
+**/Library/
+**/build/intermediates/
+**/.gradle/caches/
+
+# Конкретные пути в домашней папке
+~/.cache/uv/
+~/.cache/node/
+~/.cache/prisma/
+~/.npm/_cacache/
+~/.npm/_npx/
+~/.nuget/packages/
+~/.gradle/caches/
+~/.gradle/wrapper/dists/
+~/.m2/wrapper/dists/
+~/.local/share/NuGet/http-cache/
+~/Library/pnpm/store/
+~/Library/Developer/Xcode/DerivedData/
+
+# Дополнительно. Включайте по отдельности после проверки.
+# **/bin/{Debug,Release}/
+# ~/.codex/cache/
+# ~/.cache/codex-runtimes/
+# ~/Library/Developer/Xcode/iOS DeviceSupport/
+# ~/Library/Android/sdk/
+# ~/Library/Application Support/Steam/steamapps/downloading/
