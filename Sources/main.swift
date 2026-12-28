@@ -4,7 +4,7 @@ umask(0o077)
 let args = CommandLine.arguments.dropFirst().filter { !$0.hasPrefix("-psn_") }
 if let flag = args.first, flag.hasPrefix("--") {
     if flag == "--help" {
-        print("TMIgnore [--preview | --preview-dotnet | --preview-rule RULE | --apply | --restore-disabled | --undo | --add-folder PATH | --adopt-folder PATH]")
+        print("TMIgnore [--preview | --preview-returns | --preview-dotnet | --preview-rule RULE | --apply | --restore-disabled | --undo | --add-folder PATH | --adopt-folder PATH]")
         exit(0)
     }
     do {
@@ -23,12 +23,14 @@ if let flag = args.first, flag.hasPrefix("--") {
         let result: ResultSet
         let preview = flag == "--preview-dotnet" || flag == "--preview-rule"
         if preview { result = try Engine().previewProject(flag == "--preview-dotnet" ? DotNet.rule : args.last!) }
+        else if flag == "--preview-returns" { result = try Engine().run(.preview) }
         else if let mode = Mode(rawValue: flag) { result = try Engine().run(mode) }
         else { exit(64) }
         if preview {
             print("eligible=\(result.checked) pending=\(result.candidates.count) warnings=\(result.warnings)")
         } else { print(result.message) }
-        for path in result.candidates.keys.sorted() { print(path) }
+        let paths = flag == "--preview-returns" ? result.pendingReturns : result.candidates
+        for path in paths.keys.sorted() { print(path) }
     } catch {
         FileHandle.standardError.write(Data((error.localizedDescription + "\n").utf8))
         exit(1)

@@ -25,6 +25,7 @@
 **/obj/
 **/target/
 **/Library/
+# **/Builds/{Unity}/
 **/build/intermediates/
 **/.gradle/caches/
 

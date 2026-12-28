@@ -13,6 +13,7 @@ struct TMIgnoreApp: App {
 
 struct Dashboard: View {
     @State private var inventory = Inventory()
+    @State private var pendingReturns = Inventory()
     @State private var candidates = Inventory()
     @State private var file: RuleFile?
     @State private var tab = 0
@@ -30,7 +31,11 @@ struct Dashboard: View {
         do {
             inventory = try engine.records()
             let latest = try engine.ruleFile()
-            if file?.source != latest.source { candidates = [:] }
+            if file?.source != latest.source {
+                candidates = [:]
+                pendingReturns = [:]
+                if tab == 4 { tab = 0 }
+            }
             file = latest
             let log = (try? String(contentsOfFile: engine.log, encoding: .utf8)) ?? ""
             let lines = log.split(separator:"\n")
@@ -85,9 +90,15 @@ struct Dashboard: View {
                     try Engine().run(mode, approved: approved)
                 }.value
                 candidates = report.candidates
+                pendingReturns = report.pendingReturns
+                if tab == 4 && pendingReturns.isEmpty { tab = 0 }
                 if mode == .preview {
                     status = "Проверено папок: \(report.checked) · Новых: \(candidates.count)"
-                    if !candidates.isEmpty { tab = 1 }
+                    if !pendingReturns.isEmpty {
+                        status += " · К возврату: \(pendingReturns.count)"
+                        tab = 4
+                        search = ""
+                    } else if !candidates.isEmpty { tab = 1 }
                 } else {
                     status = "Добавлено исключений: \(report.changes)"
                     if report.returned > 0 { status += " · Возвращено в копирование: \(report.returned)" }
@@ -157,6 +168,9 @@ struct Dashboard: View {
             Picker("Раздел", selection:$tab) {
                 Text("Папки · \(inventory.count)").tag(0)
                 Text("Новые · \(candidates.count)").tag(1)
+                if !pendingReturns.isEmpty {
+                    Text("К возврату · \(pendingReturns.count)").tag(4)
+                }
                 Text("Правила · \(file?.active.count ?? 0)").tag(2)
                 Text("Журнал").tag(3)
             }.pickerStyle(.segmented).labelsHidden()
@@ -164,6 +178,12 @@ struct Dashboard: View {
                 switch tab {
                 case 0: folders(inventory)
                 case 1: folders(candidates)
+                case 4:
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Эти папки больше не проходят проверку. При следующем применении правил TMIgnore снимет с них свои исключения.")
+                            .font(.callout).padding()
+                        folders(pendingReturns)
+                    }
                 case 2:
                     if let file {
                         RuleList(file: file, inventory: inventory, busy: busy, change: updateRule)
@@ -209,6 +229,8 @@ struct Dashboard: View {
         .confirmationDialog("Исключить из будущих копий Time Machine все новые папки (\(candidates.count))?",
                             isPresented:$confirm, titleVisibility:.visible) {
             Button("Исключить") { run(.apply) }
+        } message: {
+            Text("TMIgnore также снимет свои исключения с папок, которые не пройдут повторную проверку.")
         }
         .alert("TMIgnore",isPresented:Binding(get:{ issue != nil },set:{ if !$0 { issue = nil } })) {
             Button("OK") { issue = nil }

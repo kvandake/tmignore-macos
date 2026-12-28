@@ -18,6 +18,7 @@ func check(_ value: Bool, _ why: String) throws {
         }
         let home = FileManager.default.currentDirectoryPath + "/tmignore-tests-" + UUID().uuidString
         let fm = FileManager.default
+        defer { try? fm.removeItem(atPath: home) }
         let repo = home + "/projects/With spaces"
         let target = repo + "/node_modules"
         let manual = repo + "/.next"
@@ -242,6 +243,9 @@ func check(_ value: Bool, _ why: String) throws {
         try check(try engine.run(.apply).changes == 2, "apply project rules")
         try write(target + "/@scope/pkg/.env.development")
         try write(cargo + "/debug/deps/local.sqlite")
+        let unsafe = try engine.run(.preview)
+        try check(Set(unsafe.pendingReturns.keys) == [target, cargo] && unsafe.returned == 0, "preview omits pending returns")
+        try check(try engine.excluded([target,cargo]).count == 2, "preview changed exclusion flags")
         try check(try engine.run(.apply).returned == 2 && engine.excluded([target,cargo]).isEmpty, "auto restore unsafe projects")
         try fm.removeItem(atPath: target + "/@scope/pkg/.env.development")
         try fm.removeItem(atPath: cargo + "/debug/deps/local.sqlite")

@@ -50,9 +50,10 @@ struct ResultSet {
     var managed = Inventory()
     var changes = 0
     var returned = 0
+    var pendingReturns = Inventory()
     var warnings = 0
     var message: String {
-        "checked=\(checked) pending=\(candidates.count) changed=\(changes) returned=\(returned) managed=\(managed.count) warnings=\(warnings)"
+        "checked=\(checked) pending=\(candidates.count) changed=\(changes) returned=\(returned) pendingReturn=\(pendingReturns.count) managed=\(managed.count) warnings=\(warnings)"
     }
 }
 
@@ -77,7 +78,7 @@ final class Engine {
     static let rules = [
         "**/node_modules/", "**/.next/", "**/.turbo/", "**/.nuxt/", "**/.angular/cache/",
         "**/.parcel-cache/", "**/obj/", "**/target/", "**/Library/", "**/build/intermediates/",
-        "**/.gradle/caches/", DotNet.rule, "**/.pnpm-store/", "**/.svelte-kit/",
+        "**/.gradle/caches/", DotNet.rule, UnityOutput.rule, "**/.pnpm-store/", "**/.svelte-kit/",
         "**/__pycache__/", "**/.pytest_cache/", "**/.mypy_cache/", "**/.ruff_cache/",
         "~/.gradle/wrapper/dists/", "~/.m2/wrapper/dists/", "~/.local/share/NuGet/http-cache/",
         "~/.cache/codex-runtimes/", "~/Library/Developer/Xcode/iOS DeviceSupport/",
@@ -130,7 +131,8 @@ final class Engine {
     func identity(_ path: String, _ rule: String) -> Record? {
         var info = stat()
         let explicit = ExactFolder.parse(rule)?.path == path
-        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR,
+        let kind = rule == UnityOutput.rule && UnityOutput.archive(path) ? S_IFREG : S_IFDIR
+        guard lstat(path, &info) == 0, info.st_mode & S_IFMT == kind,
               explicit || (info.st_dev == device && info.st_uid == getuid()),
               let actual = realpath(path, nil) else { return nil }
         defer { free(actual) }
@@ -149,7 +151,7 @@ final class Engine {
         let customOnly = !custom.isEmpty && custom.count == active.count
         var found = Inventory(), repos = [String: Inventory]()
         var masks = [String: String]()
-        for rule in Self.rules where rule != DotNet.rule && rule.hasPrefix("**/") {
+        for rule in Self.rules where rule != DotNet.rule && rule != UnityOutput.rule && rule.hasPrefix("**/") {
             masks[String(rule.split(separator: "/")[1])] = rule
         }
         let skip: Set<String> = [".git",".venv",".local","Pods",".idea",".vscode",".yarn","vendor",
@@ -189,6 +191,14 @@ final class Engine {
                 var info = stat()
                 guard lstat(p, &info) == 0, info.st_mode & S_IFMT == S_IFDIR, info.st_dev == device else { continue }
                 let relative = String(p.dropFirst(root.count + 1))
+                if name == "Builds", active.contains(UnityOutput.rule), let repo,
+                   !fm.fileExists(atPath: p + "/.git") {
+                    for output in UnityOutput.candidates(p) {
+                        if identity(output, UnityOutput.rule) != nil && ProjectRule.safe(output, rule: UnityOutput.rule) {
+                            consider(output, UnityOutput.rule, repo)
+                        }
+                    }
+                }
                 if let rule = masks[name], active.contains(rule), let repo {
                     let output = base + rule.dropFirst(2).dropLast()
                     if identity(output, rule) != nil && ProjectRule.safe(output, rule: rule) {
@@ -275,6 +285,9 @@ final class Engine {
                 path.hasPrefix(root + "/") && mask.matches(String(path.dropFirst(root.count + 1)), root: scope(root))
             }
         }
+        if rule == UnityOutput.rule {
+            return roots.contains { path.hasPrefix($0 + "/") } && UnityOutput.matches(path)
+        }
         if rule == DotNet.rule {
             return roots.contains { path.hasPrefix($0 + "/") } &&
                 DotNet.configurations.contains { path.hasSuffix("/bin/" + $0) }
@@ -358,7 +371,8 @@ final class Engine {
     }
 
     func perform(_ mode: Mode, approved: Inventory?, only: String? = nil) throws -> ResultSet {
-        let active = try ruleFile().active
+        let enabled = try ruleFile().active
+        let active = mode == .apply && only != nil ? enabled.filter { $0 == only } : enabled
         var managed = try records()
         var found: Inventory
         if mode.restoring {
@@ -387,9 +401,12 @@ final class Engine {
         }
         // Backup exclusions are sticky. Return our own marked folders to backup
         // when they no longer pass the safety checks. Never touch external marks.
+        let pendingReturns = mode.restoring ? [:] : matching(managed.filter { path, record in
+            ProjectRule.titles[record.rule] != nil && active.contains(record.rule) && found[path] == nil
+        })
         var returned = 0
         if mode == .apply {
-            for (path, record) in managed where ProjectRule.titles[record.rule] != nil && active.contains(record.rule) && found[path] == nil {
+            for (path, record) in pendingReturns {
                 guard allowed(path, record.rule), record.matches(identity(path, record.rule)) else { continue }
                 do {
                     try ExactFolder(path).setExcluded(false)
@@ -401,14 +418,20 @@ final class Engine {
             if returned > 0 { try save(managed) }
         }
         if let approved { found = found.filter { $0.value.matches(approved[$0.key]) } }
-        let initial = try excluded(Array(found.keys))
+        var initial = try excluded(Array(found.keys))
         if mode.restoring {
+            // tmutil can lag behind a recent local mark. Do not lose ownership
+            // of a matching folder while its mark still needs to be removed.
+            for path in found.keys where !initial.contains(path) {
+                if try ExactFolder(path).hasLocalMark { initial.insert(path) }
+            }
             for path in found.keys where !initial.contains(path) { managed.removeValue(forKey: path) }
             try save(managed)
         }
         let todo = found.filter { initial.contains($0.key) == mode.restoring }
         var report = ResultSet(checked: found.count, managed: managed, returned: returned, warnings: warnings)
         if mode == .preview {
+            report.pendingReturns = pendingReturns
             report.candidates = todo
             return report
         }
@@ -433,7 +456,7 @@ final class Engine {
                     if let folder = ExactFolder.parse(item.rule) {
                         try folder.setExcluded(!mode.restoring)
                     } else {
-                        var url = URL(fileURLWithPath: path, isDirectory: true)
+                        var url = URL(fileURLWithPath: path, isDirectory: !(item.rule == UnityOutput.rule && UnityOutput.archive(path)))
                         var values = URLResourceValues()
                         values.isExcludedFromBackup = !mode.restoring
                         try url.setResourceValues(values)
@@ -446,8 +469,18 @@ final class Engine {
             }
             let verified = try excluded(written)
             for path in written {
-                // A parent exclusion can still apply after the local flag is cleared.
-                let localRemoved = mode.restoring && todo[path].flatMap { ExactFolder.parse($0.rule) }?.hasLocalMark == false
+                // Foundation can report success while a local mark remains.
+                // Retry only for the same managed directory, never a replacement.
+                var localRemoved = false
+                if mode.restoring, let item = todo[path], item.matches(identity(path, item.rule)),
+                   let folder = try? ExactFolder(path) {
+                    if folder.hasLocalMark {
+                        do { try folder.setExcluded(false) }
+                        catch { warn("could not clear local mark " + path); continue }
+                    }
+                    // A parent exclusion can still apply after removing our mark.
+                    localRemoved = !folder.hasLocalMark
+                }
                 if verified.contains(path) == mode.restoring && !localRemoved {
                     warn("verification failed " + path)
                     if !mode.restoring { managed[path] = report.managed[path] }
