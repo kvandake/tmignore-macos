@@ -6,8 +6,8 @@
   <key>CFBundleDisplayName</key><string>TMIgnore</string>
   <key>CFBundleIdentifier</key><string>dev.puskai.tmignore</string>
   <key>CFBundleIconFile</key><string>TMIgnore.icns</string>
-  <key>CFBundleShortVersionString</key><string>1.4.4</string>
-  <key>CFBundleVersion</key><string>10</string>
+  <key>CFBundleShortVersionString</key><string>1.4.5</string>
+  <key>CFBundleVersion</key><string>11</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleDevelopmentRegion</key><string>ru</string>
   <key>LSMinimumSystemVersion</key><string>14.0</string>

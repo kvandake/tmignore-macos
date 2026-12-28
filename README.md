@@ -4,7 +4,7 @@
 
 **TMIgnore helps developers keep Time Machine backups smaller by skipping files they can recreate.**
 
-**[Download TMIgnore for macOS](https://github.com/kvandake/tmignore-macos/releases/download/v1.4.4/TMIgnore-1.4.4-universal.dmg)** · Apple Silicon & Intel · [Release notes and SHA-256](https://github.com/kvandake/tmignore-macos/releases/tag/v1.4.4)
+**[Download TMIgnore for macOS](https://github.com/kvandake/tmignore-macos/releases/download/v1.4.5/TMIgnore-1.4.5-universal.dmg)** · Apple Silicon & Intel · [Release notes and SHA-256](https://github.com/kvandake/tmignore-macos/releases/tag/v1.4.5)
 
 Open the signed, Apple-notarized DMG and drag **TMIgnore** to **Applications**. Launch the app and click **Проверить** (Preview). Review all matches before clicking **Добавить исключения** (Add exclusions). The interface is in Russian.
 
@@ -31,9 +31,11 @@ You can preview matches, add your own rules or folders, and undo exclusions late
 
 ## Schedule a daily check
 
-Turn on **Ежедневно в 12:00** (Daily at noon) under the window title and confirm with **Включить**. If macOS requests approval, click **Разрешить…** and allow TMIgnore in System Settings. No terminal setup is required.
+Starting with 1.4.5, click the time next to **Ежедневно** (Daily), choose the hour and minute, then click **Сохранить** (Save). The default is 12:00 in your Mac’s time zone. Saving a time while the switch is off keeps it off.
 
-At noon local time, TMIgnore **automatically applies** all enabled rules while you're logged in, even with the window closed. It excludes new matches and removes its own marks from folders that no longer pass active project checks. Review your rules before enabling this. Switching it off stops future runs and keeps current exclusions.
+Turn on **Ежедневно** and confirm with **Включить**. If macOS requests approval, click **Разрешить…** and allow TMIgnore in System Settings.
+
+At the selected time, TMIgnore **automatically applies** all enabled rules while you're logged in, even with the window closed. It excludes new matches and removes its own marks from folders that no longer pass active project checks. Review your rules before enabling this. Switching it off stops future runs and keeps current exclusions.
 
 On a fresh install the switch is off. An existing TMIgnore schedule stays active. If you installed an earlier version in `~/Applications`, replace it there so the existing task keeps using the right copy.
 

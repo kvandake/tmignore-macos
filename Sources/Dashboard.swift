@@ -23,6 +23,8 @@ struct Dashboard: View {
     @State private var status = ""
     @State private var history = ""
     @State private var daily: DailyCheck.State = .unavailable
+    @State private var dailyTime = DailyTime.noon
+    @State private var editTime = false
     @State private var confirmDaily = false
     @State private var dailyIssue: String?
     @State private var issue: String?
@@ -55,7 +57,9 @@ struct Dashboard: View {
 
     private func refreshDaily() {
         do {
-            daily = try DailyCheck().state()
+            let schedule = try DailyCheck().schedule()
+            daily = schedule.state
+            dailyTime = schedule.time
             dailyIssue = daily == .unavailable ? "Задача не найдена. Проверьте установку приложения." : nil
             if daily != .needsApproval && status == Self.approvalHint { status = "" }
         } catch {
@@ -66,14 +70,16 @@ struct Dashboard: View {
 
     private static let approvalHint = "Разрешите фоновую работу TMIgnore в Системных настройках."
 
-    private func changeDaily(_ enabled: Bool) {
+    private func changeDaily(_ enabled: Bool, time: DailyTime? = nil) {
         guard !busy else { return }
+        let selected = time ?? dailyTime
         busy = true
         Task {
             defer { busy = false }
             do {
-                try await Task.detached { try DailyCheck().setEnabled(enabled) }.value
-                status = enabled ? "Ежедневная проверка настроена" : "Ежедневная проверка выключена"
+                try await Task.detached { try DailyCheck().update(enabled: enabled, time: selected) }.value
+                status = enabled ? "Ежедневная проверка в \(selected.text)" :
+                    (time == nil ? "Ежедневная проверка выключена" : "Время сохранено. Проверка выключена.")
             } catch { issue = error.localizedDescription }
             refreshDaily()
             if daily == .needsApproval { status = Self.approvalHint }
@@ -82,7 +88,7 @@ struct Dashboard: View {
 
     private var dailySwitch: some View {
         HStack(spacing: 6) {
-            Toggle("Ежедневно в 12:00", isOn: Binding(get: { daily.isOn }, set: { enabled in
+            Toggle("Ежедневно", isOn: Binding(get: { daily.isOn }, set: { enabled in
                 if enabled { confirmDaily = true } else { changeDaily(false) }
             }))
             .toggleStyle(.switch).controlSize(.small)
@@ -92,7 +98,23 @@ struct Dashboard: View {
                 Button("Включить") { changeDaily(true) }
                 Button("Отмена", role: .cancel) {}
             } message: {
-                Text("Каждый день в 12:00 TMIgnore будет автоматически применять активные правила без подтверждения. Новые совпадения будут исключены из резервных копий. Папки, которые перестали соответствовать правилам проектов, вернутся в копирование.")
+                Text("Каждый день в \(dailyTime.text) по времени Mac TMIgnore будет автоматически применять активные правила без подтверждения. Новые совпадения будут исключены из резервных копий. Папки, которые перестали соответствовать правилам проектов, вернутся в копирование.")
+            }
+            Button { editTime = true } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "clock")
+                    Text(dailyTime.text).monospacedDigit()
+                    Image(systemName: "chevron.down").font(.caption2)
+                }
+            }
+            .accessibilityLabel("Время проверки, \(dailyTime.text)")
+            .controlSize(.small)
+            .help("Изменить время ежедневной проверки")
+            .disabled(busy || daily == .unavailable || daily == .needsApproval)
+            .popover(isPresented: $editTime, arrowEdge: .bottom) {
+                ScheduleEditor(time: dailyTime, enabled: daily.isOn) { selected in
+                    changeDaily(daily.isOn, time: selected)
+                }
             }
             if daily == .needsApproval {
                 Button("Разрешить…") { SMAppService.openSystemSettingsLoginItems() }
@@ -288,5 +310,62 @@ struct Dashboard: View {
         .alert("TMIgnore",isPresented:Binding(get:{ issue != nil },set:{ if !$0 { issue = nil } })) {
             Button("OK") { issue = nil }
         } message: { Text(issue ?? "") }
+    }
+}
+
+private struct ScheduleEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var hour: Int
+    @State private var minute: Int
+    let time: DailyTime
+    let enabled: Bool
+    let save: (DailyTime) -> Void
+
+    init(time: DailyTime, enabled: Bool, save: @escaping (DailyTime) -> Void) {
+        self.time = time
+        self.enabled = enabled
+        self.save = save
+        _hour = State(initialValue: time.hour)
+        _minute = State(initialValue: time.minute)
+    }
+
+    private var zone: String {
+        let local = TimeZone.autoupdatingCurrent
+        let offset = local.secondsFromGMT() / 60
+        let sign = offset < 0 ? "−" : "+"
+        return "\(local.identifier) · UTC\(sign)\(String(format: "%02d:%02d", abs(offset) / 60, abs(offset) % 60))"
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Время ежедневной проверки").font(.headline)
+            HStack(spacing: 6) {
+                Picker("Часы", selection: $hour) {
+                    ForEach(0..<24) { Text(String(format: "%02d", $0)).tag($0) }
+                }
+                Text(":").font(.title3)
+                Picker("Минуты", selection: $minute) {
+                    ForEach(0..<60) { Text(String(format: "%02d", $0)).tag($0) }
+                }
+                Spacer()
+                Text("По времени Mac").foregroundStyle(.secondary)
+            }
+            .labelsHidden().monospacedDigit().controlSize(.large).fixedSize(horizontal: false, vertical: true)
+            Label(zone, systemImage: "globe").font(.callout).foregroundStyle(.secondary)
+            if !enabled {
+                Text("Расписание останется выключенным.").font(.callout).foregroundStyle(.secondary)
+            }
+            HStack {
+                Spacer()
+                Button("Отмена") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Сохранить") {
+                    guard let selected = DailyTime(hour: hour, minute: minute) else { return }
+                    dismiss()
+                    save(selected)
+                }
+                .keyboardShortcut(.defaultAction)
+                .disabled(hour == time.hour && minute == time.minute)
+            }
+        }.padding(18).frame(width: 310)
     }
 }
