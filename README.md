@@ -4,6 +4,14 @@
 
 **TMIgnore helps developers keep Time Machine backups smaller by skipping files they can recreate.**
 
+**[Download TMIgnore for macOS](https://github.com/kvandake/tmignore-macos/releases/download/v1.4.3/TMIgnore-1.4.3-universal.dmg)** · Apple Silicon & Intel · [Release notes and SHA-256](https://github.com/kvandake/tmignore-macos/releases/tag/v1.4.3)
+
+Open the signed, Apple-notarized DMG and drag **TMIgnore** to **Applications**. Launch the app and click **Проверить** (Preview). Review all matches before clicking **Добавить исключения** (Add exclusions). The interface is in Russian.
+
+![TMIgnore preview showing nine folders from sample projects and developer caches](docs/screenshots/preview.png)
+
+## Why use TMIgnore?
+
 Installing dependencies or building a project can change thousands of files. Git may ignore them, but `.gitignore` doesn't tell Time Machine what to skip. TMIgnore finds installed dependencies, caches and build outputs across your projects so you can exclude them without adding each folder by hand.
 
 For example, here's what the built-in rules do in a typical Next.js project after you review and apply the exclusions.
@@ -21,11 +29,17 @@ You can preview matches, add your own rules or folders, and undo exclusions late
 
 **Only future backups change.** TMIgnore never deletes files from your Mac or existing backups. Check the preview for anything you can't recreate before you apply it.
 
-TMIgnore includes a native macOS app with a Russian interface and a command-line tool.
+## Choose your rules
 
-## Quick start
+Open **Правила** (Rules) to toggle built-in checks or add a custom pattern. The app creates `~/.tmignore` on first launch and preserves existing settings.
 
-Build on a Mac with Xcode and the command-line tools installed.
+![TMIgnore rules for Node.js, Next.js, Turborepo and other tools in dark mode](docs/screenshots/rules.png)
+
+The DMG installs the app only. For the CLI examples below, use `/Applications/TMIgnore.app/Contents/MacOS/TMIgnore` in place of `~/.local/bin/tmignore` after opening the app once. The optional daily agent and CLI shortcut are part of the source installer.
+
+## Build from source (optional)
+
+Build on a Mac with Xcode and the command-line tools installed. Use `./build.sh --universal` for both architectures.
 
 ```sh
 git clone https://github.com/kvandake/tmignore-macos.git
@@ -69,7 +83,7 @@ Home-directory rules, custom masks and explicitly selected folders have differen
 ~/.local/bin/tmignore --apply
 ```
 
-To enable the optional daily check at noon in your login session, load the installed agent once.
+After installing with `./install.sh`, to enable the optional daily check at noon in your login session, load the installed agent once.
 
 ```sh
 launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/dev.puskai.tmignore.plist"

@@ -139,6 +139,16 @@ struct RuleFile {
 }
 
 extension Engine {
+    // A drag-and-drop install has no install.sh. Only the GUI seeds a new profile.
+    func prepareFirstLaunch(template: URL?) throws {
+        var info = stat()
+        guard lstat(config, &info) == -1, errno == ENOENT else { return }
+        guard let template else { throw Problem("В приложении нет шаблона правил.") }
+        let defaults = try String(contentsOf: template, encoding: .utf8)
+        _ = try RuleFile(defaults)
+        try Data(defaults.utf8).write(to: URL(fileURLWithPath: config), options: .withoutOverwriting)
+    }
+
     func ruleFile() throws -> RuleFile {
         var info = stat()
         guard lstat(config, &info) == 0, info.st_uid == getuid(), info.st_mode & S_IFMT == S_IFREG

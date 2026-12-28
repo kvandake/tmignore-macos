@@ -29,6 +29,9 @@ struct Dashboard: View {
 
     private func reload() {
         do {
+            if file == nil {
+                try engine.prepareFirstLaunch(template: Bundle.main.url(forResource: "Default", withExtension: "tmignore"))
+            }
             inventory = try engine.records()
             let latest = try engine.ruleFile()
             if file?.source != latest.source {
