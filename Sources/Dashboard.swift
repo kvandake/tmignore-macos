@@ -1,5 +1,6 @@
 import SwiftUI
 import AppKit
+import ServiceManagement
 
 struct TMIgnoreApp: App {
     var body: some Scene {
@@ -21,7 +22,9 @@ struct Dashboard: View {
     @State private var busy = false
     @State private var status = ""
     @State private var history = ""
-    @State private var schedule = ""
+    @State private var daily: DailyCheck.State = .unavailable
+    @State private var confirmDaily = false
+    @State private var dailyIssue: String?
     @State private var issue: String?
     @State private var confirm = false
     @State private var folderRequest: FolderRequest?
@@ -46,12 +49,59 @@ struct Dashboard: View {
             if (status.isEmpty || status.hasPrefix("Последний запуск")), let line = lines.last(where: { $0.contains("mode=apply ") }) {
                 status = "Последний запуск  " + line.prefix(19).replacingOccurrences(of:"T",with:" ")
             }
-            let agent = "gui/\(getuid())/dev.puskai.tmignore"
-            if let data = try? command("/bin/launchctl", ["print",agent], timeout: 3),
-               String(decoding: data, as: UTF8.self).contains("/TMIgnore.app/Contents/MacOS/TMIgnore") {
-                schedule = "Ежедневно в 12:00"
-            } else { schedule = "Автозапуск не подключён" }
         } catch { issue = error.localizedDescription }
+        refreshDaily()
+    }
+
+    private func refreshDaily() {
+        do {
+            daily = try DailyCheck().state()
+            dailyIssue = daily == .unavailable ? "Задача не найдена. Проверьте установку приложения." : nil
+            if daily != .needsApproval && status == Self.approvalHint { status = "" }
+        } catch {
+            daily = .unavailable
+            dailyIssue = error.localizedDescription
+        }
+    }
+
+    private static let approvalHint = "Разрешите фоновую работу TMIgnore в Системных настройках."
+
+    private func changeDaily(_ enabled: Bool) {
+        guard !busy else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await Task.detached { try DailyCheck().setEnabled(enabled) }.value
+                status = enabled ? "Ежедневная проверка настроена" : "Ежедневная проверка выключена"
+            } catch { issue = error.localizedDescription }
+            refreshDaily()
+            if daily == .needsApproval { status = Self.approvalHint }
+        }
+    }
+
+    private var dailySwitch: some View {
+        HStack(spacing: 6) {
+            Toggle("Ежедневно в 12:00", isOn: Binding(get: { daily.isOn }, set: { enabled in
+                if enabled { confirmDaily = true } else { changeDaily(false) }
+            }))
+            .toggleStyle(.switch).controlSize(.small)
+            .disabled(busy || daily == .unavailable || (file == nil && !daily.isOn))
+            .help("Проверять папки и применять активные правила, даже когда окно закрыто")
+            .alert("Включить ежедневную проверку?", isPresented: $confirmDaily) {
+                Button("Включить") { changeDaily(true) }
+                Button("Отмена", role: .cancel) {}
+            } message: {
+                Text("Каждый день в 12:00 TMIgnore будет автоматически применять активные правила без подтверждения. Новые совпадения будут исключены из резервных копий. Папки, которые перестали соответствовать правилам проектов, вернутся в копирование.")
+            }
+            if daily == .needsApproval {
+                Button("Разрешить…") { SMAppService.openSystemSettingsLoginItems() }
+                    .buttonStyle(.link).help("Открыть настройки фоновой работы")
+            } else if let dailyIssue {
+                Button { issue = dailyIssue } label: { Image(systemName: "exclamationmark.triangle") }
+                    .buttonStyle(.borderless).help(dailyIssue)
+            }
+        }
     }
 
     private func updateRule(_ name: String, _ enabled: Bool?, _ restore: Bool, _ newPaths: Inventory) {
@@ -158,7 +208,7 @@ struct Dashboard: View {
                 Image(nsImage: NSApplication.shared.applicationIconImage).resizable().frame(width:74,height:74)
                 VStack(alignment:.leading,spacing:6) {
                     Text("Исключения Time Machine").font(.title2.bold())
-                    Label(schedule,systemImage:"clock").foregroundStyle(.secondary)
+                    dailySwitch
                 }
                 Spacer()
                 if busy { ProgressView().controlSize(.small) }

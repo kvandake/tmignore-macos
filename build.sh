@@ -7,7 +7,10 @@ swift -module-cache-path .build/modules Tools/Icon.swift .build/TMIgnore.iconset
 iconutil -c icns .build/TMIgnore.iconset -o "$app/Contents/Resources/TMIgnore.icns"
 cp .tmignore "$app/Contents/Resources/Default.tmignore"
 cp Resources/Info.plist.in "$app/Contents/Info.plist"
-plutil -lint "$app/Contents/Info.plist" dev.puskai.tmignore.plist.in
+agent=dev.puskai.tmignore.daily.plist
+mkdir -p "$app/Contents/Library/LaunchAgents"
+cp "Resources/$agent" "$app/Contents/Library/LaunchAgents/$agent"
+plutil -lint "$app/Contents/Info.plist" "$app/Contents/Library/LaunchAgents/$agent"
 binary="$app/Contents/MacOS/TMIgnore"
 compile_app() {
   swiftc -module-cache-path .build/modules -O -target "$1-apple-macosx14.0" Sources/*.swift -o "$2"

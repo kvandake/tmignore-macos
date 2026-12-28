@@ -8,3 +8,5 @@ swiftc -module-cache-path "$PWD/.build/modules" Sources/{Engine,Rules,ExactFolde
 .build/smoke
 swiftc -module-cache-path "$PWD/.build/modules" Sources/{Engine,Rules,ExactFolder,DotNet,ProjectRule,UnityOutput}.swift Tests/unity.swift -o .build/unity
 .build/unity
+swiftc -module-cache-path "$PWD/.build/modules" Sources/{Engine,Rules,ExactFolder,DotNet,ProjectRule,UnityOutput,DailyCheck}.swift Tests/daily.swift -o .build/daily
+.build/daily

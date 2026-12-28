@@ -4,7 +4,7 @@
 
 **TMIgnore helps developers keep Time Machine backups smaller by skipping files they can recreate.**
 
-**[Download TMIgnore for macOS](https://github.com/kvandake/tmignore-macos/releases/download/v1.4.3/TMIgnore-1.4.3-universal.dmg)** · Apple Silicon & Intel · [Release notes and SHA-256](https://github.com/kvandake/tmignore-macos/releases/tag/v1.4.3)
+**[Download TMIgnore for macOS](https://github.com/kvandake/tmignore-macos/releases/download/v1.4.4/TMIgnore-1.4.4-universal.dmg)** · Apple Silicon & Intel · [Release notes and SHA-256](https://github.com/kvandake/tmignore-macos/releases/tag/v1.4.4)
 
 Open the signed, Apple-notarized DMG and drag **TMIgnore** to **Applications**. Launch the app and click **Проверить** (Preview). Review all matches before clicking **Добавить исключения** (Add exclusions). The interface is in Russian.
 
@@ -29,13 +29,21 @@ You can preview matches, add your own rules or folders, and undo exclusions late
 
 **Only future backups change.** TMIgnore never deletes files from your Mac or existing backups. Check the preview for anything you can't recreate before you apply it.
 
+## Schedule a daily check
+
+Turn on **Ежедневно в 12:00** (Daily at noon) under the window title and confirm with **Включить**. If macOS requests approval, click **Разрешить…** and allow TMIgnore in System Settings. No terminal setup is required.
+
+At noon local time, TMIgnore **automatically applies** all enabled rules while you're logged in, even with the window closed. It excludes new matches and removes its own marks from folders that no longer pass active project checks. Review your rules before enabling this. Switching it off stops future runs and keeps current exclusions.
+
+On a fresh install the switch is off. An existing TMIgnore schedule stays active. If you installed an earlier version in `~/Applications`, replace it there so the existing task keeps using the right copy.
+
 ## Choose your rules
 
 Open **Правила** (Rules) to toggle built-in checks or add a custom pattern. The app creates `~/.tmignore` on first launch and preserves existing settings.
 
 ![TMIgnore rules for Node.js, Next.js, Turborepo and other tools in dark mode](docs/screenshots/rules.png)
 
-The DMG installs the app only. For the CLI examples below, use `/Applications/TMIgnore.app/Contents/MacOS/TMIgnore` in place of `~/.local/bin/tmignore` after opening the app once. The optional daily agent and CLI shortcut are part of the source installer.
+For the CLI examples below, use `/Applications/TMIgnore.app/Contents/MacOS/TMIgnore` in place of `~/.local/bin/tmignore` after opening the app once. The source installer adds the CLI shortcut.
 
 ## Build from source (optional)
 
@@ -77,19 +85,13 @@ The opt-in `**/Builds/{Unity}/` rule checks individual APKs, macOS app archives,
 
 Home-directory rules, custom masks and explicitly selected folders have different safeguards. Exact folders are excluded as a whole, even outside projects. Never store irreplaceable files in an excluded folder. These checks use names and metadata and cannot detect modifications to a known output file. On the next apply, TMIgnore removes its own marks from folders that no longer qualify under active project rules, including marks from earlier versions. Until then, new files there may remain unprotected.
 
-## Apply, automate and undo
+## Apply and undo from the terminal
 
 ```sh
 ~/.local/bin/tmignore --apply
 ```
 
-After installing with `./install.sh`, to enable the optional daily check at noon in your login session, load the installed agent once.
-
-```sh
-launchctl bootstrap "gui/$(id -u)" "$HOME/Library/LaunchAgents/dev.puskai.tmignore.plist"
-```
-
-Disable a rule in the app or comment it out in `~/.tmignore`, then use `~/.local/bin/tmignore --restore-disabled`. To stop automation and remove all marks managed by this installation, unload the agent if loaded and run `~/.local/bin/tmignore --undo`. Keep the registry at `~/.local/state/tmignore/managed.json` for rollback. Existing backups and files on the Mac are never deleted.
+Disable a rule in the app or comment it out in `~/.tmignore`, then use `~/.local/bin/tmignore --restore-disabled`. To stop automation and remove all marks managed by this installation, turn off the daily switch and run `~/.local/bin/tmignore --undo`. Keep the registry at `~/.local/state/tmignore/managed.json` for rollback. Existing backups and files on the Mac are never deleted.
 
 ## Tests
 

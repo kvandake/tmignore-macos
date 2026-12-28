@@ -57,7 +57,7 @@ struct ResultSet {
     }
 }
 
-func command(_ executable: String, _ arguments: [String], timeout: Double = 90) throws -> Data {
+func command(_ executable: String, _ arguments: [String], timeout: Double = 90, emptyOnExit: Int32? = nil) throws -> Data {
     let job = Process(), pipe = Pipe()
     job.executableURL = URL(fileURLWithPath: executable)
     job.arguments = arguments
@@ -70,6 +70,7 @@ func command(_ executable: String, _ arguments: [String], timeout: Double = 90) 
     defer { timer.cancel() }
     let data = try pipe.fileHandleForReading.readToEnd() ?? Data()
     job.waitUntilExit()
+    if job.terminationReason == .exit, job.terminationStatus == emptyOnExit { return Data() }
     guard job.terminationStatus == 0 else { throw Problem("Ошибка \(executable) (\(job.terminationStatus))") }
     return data
 }

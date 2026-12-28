@@ -13,3 +13,5 @@ managed.tmp
 .env.*
 
 .build/
+
+!Resources/dev.puskai.tmignore.daily.plist
