@@ -2,7 +2,26 @@
 
 [Русский](README.ru.md) · [MIT](LICENSE) · macOS 14+
 
-Keep generated dependencies and build caches out of future Time Machine backups. TMIgnore is a native SwiftUI app with a CLI and an optional daily launch agent. The current app interface is in Russian.
+**TMIgnore helps developers keep Time Machine backups smaller by skipping files they can recreate.**
+
+Installing dependencies or building a project can change thousands of files. Git may ignore them, but `.gitignore` doesn't tell Time Machine what to skip. TMIgnore finds installed dependencies, caches and build outputs across your projects so you can exclude them without adding each folder by hand.
+
+For example, here's what the built-in rules do in a typical Next.js project after you review and apply the exclusions.
+
+```text
+my-app/
+├── src/                ✓ Keep your source code
+├── package.json        ✓ Keep the dependency list
+├── package-lock.json   ✓ Keep the exact versions
+├── node_modules/       − Skip installed packages
+└── .next/              − Skip generated build files
+```
+
+You can preview matches, add your own rules or folders, and undo exclusions later. An optional daily scan applies your rules to new projects and recreated folders.
+
+**Only future backups change.** TMIgnore never deletes files from your Mac or existing backups. Check the preview for anything you can't recreate before you apply it.
+
+TMIgnore includes a native macOS app with a Russian interface and a command-line tool.
 
 ## Quick start
 
